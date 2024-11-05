@@ -1,0 +1,14 @@
+# .dockerignore symlinks to .gitignore
+# .git files are by default ignored by git anyway.
+.git
+
+# IntelliJ project settings
+.idea
+*.iml
+
+# local .env files
+# tip: .env files can use set -o allexport; <...> ; set +o allexport
+*.env
+
+# build system
+builds

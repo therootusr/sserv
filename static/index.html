@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Server</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(45deg, #1e3c72, #2a5298);
+    }
+
+    .container {
+      width: 90%;
+      max-width: 400px;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      color: #fff;
+      animation: fadeIn 1s ease-in-out;
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .button-group button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      background: transparent;
+      transition: all 0.3s ease;
+    }
+
+    .button-group .active {
+      font-weight: bold;
+      font-size: 18px;
+      color: #4CAF50;
+    }
+
+    .button-group .inactive {
+      opacity: 0.5;
+      transform: scale(0.9);
+    }
+
+    button:hover {
+      background-color: #bcd2ee;
+    }
+
+    button:disabled {
+      background-color: grey;
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    #login-btn {
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      margin-top: 10px;
+      border-radius: 5px;
+    }
+
+    #update-password-btn {
+      background-color: #C10B17;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      margin-top: 10px;
+      border-radius: 5px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .color-err-msg {
+      color: #ff4f4f;
+    }
+
+    .color-msg {
+        color: #4CAF50;
+    }
+
+    #api-resp-msg {
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    form {
+      display: none;
+      transition: opacity 0.5s;
+    }
+
+    form.active {
+      display: block;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 5px;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="button-group">
+    <button id="login-header" class="active" onclick="showLogin()">Login
+    </button>
+    <button id="update-password-header" class="inactive"
+            onclick="showUpdatePassword()">Change Password
+    </button>
+  </div>
+
+  <form id="login-form" class="active">
+    <input id="login-uname" type="text" placeholder="Username" required>
+    <input id="login-passwd" type="password" placeholder="Password"
+           required>
+    <button id="login-btn" type="submit">Login</button>
+  </form>
+
+  <form id="update-password-form">
+    <input id="curr-uname" type="text" placeholder="Username" required>
+    <input id="curr-passwd" type="password" placeholder="Current Password"
+           required>
+    <input id="new-passwd" type="password" placeholder="New Password"
+           required>
+    <input id="retyped-new-passwd" type="password"
+           placeholder="Retype New Password" required>
+    <button id="update-password-btn" type="submit">Update</button>
+  </form>
+
+  <p id="api-resp-msg" class="hidden"></p>
+</div>
+
+<script>
+  function showLogin() {
+    document.getElementById("login-form").classList.add("active");
+    document.getElementById("update-password-form").classList.remove("active");
+    document.getElementById("login-header").classList.add("active");
+    document.getElementById("update-password-header").classList.add("inactive");
+    document.getElementById("update-password-header").classList.remove("active");
+    document.getElementById("login-header").classList.remove("inactive");
+    document.getElementById("api-resp-msg").classList.add("hidden");
+  }
+
+  function showUpdatePassword() {
+    document.getElementById("login-form").classList.remove("active");
+    document.getElementById("update-password-form").classList.add("active");
+    document.getElementById("login-header").classList.add("inactive");
+    document.getElementById("update-password-header").classList.add("active");
+    document.getElementById("login-header").classList.remove("active");
+    document.getElementById("update-password-header").classList.remove("inactive");
+    document.getElementById("api-resp-msg").classList.add("hidden");
+  }
+</script>
+
+<script>
+  document.getElementById("login-form").addEventListener("submit", handleLogin);
+
+  document.getElementById("update-password-form").addEventListener("submit", handleUpdatePass);
+
+  // document.addEventListener("DOMContentLoaded", function () {
+  // });
+
+  async function handleLogin(e) {
+    e.preventDefault();
+
+    const submitBtn = e.target.querySelector("button[type='submit']");
+    submitBtn.disabled = true;
+
+    const username = document.getElementById("login-uname").value;
+    const password = document.getElementById("login-passwd").value;
+
+    try {
+      const response = await sendLoginRequest(username, password);
+      if (response.ok) {
+        if (response.redirected) {
+          // Redirect to the URL specified in the Location header
+          window.location.replace(response.url)
+        } else {
+          console.log("FATAL: Redirect path missing; login OK.");
+        }
+      } else {
+        const errMsg = await response.text()
+        if (errMsg.length > 0) {
+          displayErrorMessage(errMsg);
+        } else {
+          displayErrorMessage(await getErrorMessage(response.status));
+        }
+      }
+    } catch (error) {
+      displayErrorMessage("Network error. Please check your connection and try again.");
+    } finally {
+        submitBtn.disabled = false
+    }
+  }
+
+  async function sendLoginRequest(username, password) {
+    const relUri = "login";
+    const body = JSON.stringify({username, password});
+    return sendHttpJsonReqToLocal(relUri, body)
+  }
+
+  async function sendHttpJsonReqToLocal(relUri, body, httpMethod = "POST") {
+    return await fetch("/" + relUri, {
+      method: httpMethod,
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: body,
+      redirect: "follow",
+    });
+  }
+
+  function isNewPassValid(newPass, retypedNewPass){
+      if (newPass !== retypedNewPass) {
+          displayErrorMessage("New passwords do not match.");
+          return false
+      }
+
+      if (newPass.length < 32) {
+          displayErrorMessage("New password must have more than 32 characters.");
+          return false
+      }
+
+      if (newPass.length > 100) {
+          displayErrorMessage("New password must have less than 100 characters.");
+          return false
+      }
+
+      return true
+  }
+
+  async function handleUpdatePass(e) {
+    e.preventDefault(); // Prevent default form submission
+
+    const username = document.getElementById("curr-uname").value;
+    const currPass = document.getElementById("curr-passwd").value;
+    const newPass = document.getElementById("new-passwd").value;
+    const retypedNewPass = document.getElementById("retyped-new-passwd").value;
+
+    const submitBtn = e.target.querySelector("button[type='submit']");
+    submitBtn.disabled = true;
+
+    if (!isNewPassValid(newPass, retypedNewPass)) {
+        // Reset the form.
+        document.getElementById("update-password-form").reset()
+        submitBtn.disabled = false;
+        return
+    }
+
+    try {
+      const response = await sendUpdatePassRequest(username, currPass, newPass);
+      if (response.ok) {
+        const respMsg = await response.text()
+        displayMessage(respMsg)
+      } else {
+        const errMsg = await response.text()
+        if (errMsg.length > 0) {
+          displayErrorMessage(errMsg);
+        } else {
+          displayErrorMessage(await getErrorMessage(response.status));
+        }
+      }
+    } catch (error) {
+      displayErrorMessage("Network error. Please check your connection and try again.");
+    } finally {
+        // Reset the form.
+        document.getElementById("update-password-form").reset()
+        submitBtn.disabled = false;
+    }
+  }
+
+  async function sendUpdatePassRequest(username, currentPass, newPass) {
+    const relUri = "user/" + username + "/credentials";
+    const body = JSON.stringify({username, currentPass, newPass});
+    return sendHttpJsonReqToLocal(relUri, body, "PATCH")
+  }
+
+  async function getErrorMessage(statusCode) {
+    switch (statusCode) {
+      case 400:
+        return "Invalid request.";
+      case 401:
+        return "Incorrect username or password.";
+      case 403:
+        return "Your account is not authorized.";
+      case 429:
+        return "Too many requests!";
+      case 500:
+        return "Internal server error! Please contact admin.";
+      default:
+        return "An unexpected error occurred. Please try again.";
+    }
+  }
+
+  function displayMessage(message) {
+      const msg = document.getElementById("api-resp-msg");
+      msg.textContent = message;
+      msg.classList.remove("hidden");
+      msg.classList.remove("color-err-msg");
+      msg.classList.add("color-msg");
+  }
+
+  function displayErrorMessage(message) {
+    const errMsg = document.getElementById("api-resp-msg");
+    errMsg.textContent = message;
+    errMsg.classList.remove("hidden");
+    errMsg.classList.remove("color-msg");
+    errMsg.classList.add("color-err-msg");
+  }
+</script>
+</body>
+</html>

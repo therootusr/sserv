@@ -1,0 +1,37 @@
+# See Also: #1 in Dockerfile header comment.
+
+name: sserv-prod
+
+#------------------------------------------------------------------------------
+# Services
+#------------------------------------------------------------------------------
+
+services:
+  app:
+    build:
+      dockerfile: ./deployment/docker/Dockerfile
+      context: ../../
+      target: prod-app
+    ports:
+      - "443:443"
+    volumes:
+      # Ideally sserv-config-vol should have been supplied via config/secret?
+      # sserv-config-vol can't be ro as entrypoint.sh needs to set perms.
+      # SEE ALSO: Dockerfile header comment (#5).
+      - sserv-config-vol:/app/config:Z
+      - sserv-assets-vol:/app/static:Z
+      - logs-vol:/app/logs:Z
+    command:
+      - "--server_post_login_landing_path"
+      - "${SERVER_POST_LOGIN_LANDING_PATH?:}"
+
+#------------------------------------------------------------------------------
+# volumes
+#------------------------------------------------------------------------------
+
+volumes:
+  sserv-config-vol:
+    external: true
+  sserv-assets-vol:
+    external: true
+  logs-vol:

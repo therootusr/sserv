@@ -1,0 +1,63 @@
+# See Also: #1 in Dockerfile header comment.
+
+name: sserv-dev
+
+#------------------------------------------------------------------------------
+# Services
+#------------------------------------------------------------------------------
+
+services:
+  datastore:
+    build:
+      dockerfile: ./deployment/docker/Dockerfile
+      context: ../../
+      additional_contexts:
+        # Would compose configs/secrets be a better way to specify content-dir?
+        - content-dir=${CONTENT_DIR_PATH:?}
+      target: data-container
+      secrets:
+        - default-pass-file
+      args:
+        URL_DIRNAME_ROOT: ${URL_DIRNAME_ROOT:?}
+    volumes:
+      - assets-vol:/app/static
+    # The data-container can remain in a stopped state.
+    command: ["true"]
+
+  app:
+    build:
+      dockerfile: ./deployment/docker/Dockerfile
+      context: ../../
+      target: prod-app
+    ports:
+      - "443:443"
+    volumes_from:
+      # update creds API is able to write to this volume? how though? NO ro?
+      - datastore:ro,Z  # static site data
+    volumes:
+      # Ideally sserv-config-vol should have been supplied via config/secret?
+      # sserv-config-vol can't be ro as entrypoint.sh needs to set perms.
+      # SEE ALSO: Dockerfile header comment (#5).
+      - sserv-config-vol:/app/config:Z
+      - logs-vol:/app/logs:Z
+    command:
+      - "--server_post_login_landing_path"
+      - "${SERVER_POST_LOGIN_LANDING_PATH:?}"
+
+#------------------------------------------------------------------------------
+# volumes
+#------------------------------------------------------------------------------
+
+volumes:
+  sserv-config-vol:
+    external: true
+  assets-vol:
+  logs-vol:
+
+#------------------------------------------------------------------------------
+# secrets
+#------------------------------------------------------------------------------
+
+secrets:
+  default-pass-file:
+    file: ${DEFAULT_PASS_FILE:?}
