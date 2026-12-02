@@ -287,7 +287,7 @@ func (serv *Server) login(w http.ResponseWriter, r *http.Request) {
   kek, _, err := serv.validateUserOrFailReq(w, &reqBody.Username, &reqBody.
     Password)
   if err != nil {
-    glog.Errorln("[%d] login failed:", now, err.Error())
+    glog.Errorf("[%d] login failed: %s", now, err.Error())
     return
   }
 
@@ -343,7 +343,7 @@ func (serv *Server) updateUserCreds(w http.ResponseWriter, r *http.Request) {
   kek := serv.hasher.Hash(salt, []byte(reqBody.NewPass))
   sec, err := util.EncryptBytes(dek, kek)
   if err != nil {
-    glog.Errorln("[%d] failed to encrypt sec: %s", now, err.Error())
+    glog.Errorf("[%d] failed to encrypt sec: %s", now, err.Error())
     http.Error(w, "Internal Error", http.StatusInternalServerError)
     return
   }
@@ -359,7 +359,7 @@ func (serv *Server) updateUserCreds(w http.ResponseWriter, r *http.Request) {
   // invalidate existing cookies? keep cookie TTL short for now.
   w.WriteHeader(http.StatusResetContent)
   if _, err := w.Write([]byte("Password changed successfully!")); err != nil {
-    glog.Errorln("[%d] failed to write response: %s", now, err.Error())
+    glog.Errorf("[%d] failed to write response: %s", now, err.Error())
     return
   }
 }

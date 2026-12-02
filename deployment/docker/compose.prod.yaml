@@ -23,7 +23,7 @@ services:
       - logs-vol:/app/logs:Z
     command:
       - "--server_post_login_landing_path"
-      - "${SERVER_POST_LOGIN_LANDING_PATH?:}"
+      - "${SERVER_POST_LOGIN_LANDING_PATH:?}"
 
 #------------------------------------------------------------------------------
 # volumes

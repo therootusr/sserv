@@ -14,16 +14,15 @@ func getHelpText() string {
   return `Usage: ./secure_server [options]
 
 Options:
-  --server_cert_file               (string, required)        Path to the server cert file (default: server/cert.pem)
-  --server_key_file                (string, required)        Path to the server key file (default: server/key.pem)
+  --server_cert_file               (string, required)        Path to the server cert file
+  --server_key_file                (string, required)        Path to the server key file
   --server_host_port               (string)                  Host and port for the server to listen on (default: :443)
-  --server_login_page_asset_dir    (string)                  Directory for login page assets (default: srv/www/)
-  --server_asset_dir               (string)                  Directory for static assets (default: srv/www/static)
+  --server_asset_dir               (string, required)        Directory for the login page and the static assets
   --cookie_max_age_secs            (int)                     Maximum age of the cookie in seconds (default: 100)
   --server_post_login_landing_path (string, required)        Path to redirect to after login
-  --min_new_pass_length            (int)                     Minimum characters required in the updated password
-  --max_new_pass_length            (int)                     Maximum characters required in the updated password
-  --max_num_login_fails_allowed    (int)                     Number of failed login attempts after which the server locks down 
+  --min_new_pass_length            (int)                     Minimum characters required in the updated password (default: 32)
+  --max_new_pass_length            (int)                     Maximum characters required in the updated password (default: 500)
+  --max_num_login_fails_allowed    (int)                     Number of failed login attempts after which the server locks down (default: 100)
   --log_encrypted_creds            (bool)                    Log the usernames/passwords submitted for login or a password change, encrypted with the master key (default: false)
   --master_key_file                (string)                  (PEM-PKIX format) Public key; required with --log_encrypted_creds
 `
@@ -73,7 +72,7 @@ func checkFlagNonEmptyOrExit[T comparable](flagVal T, flagName string) {
 
 func validateOrExit() {
   checkFlagNonEmptyOrExit(*kServCertFile, kServerCertFileFlagName)
-  checkFlagNonEmptyOrExit(*kServKeyFile, kServerCertFileFlagName)
+  checkFlagNonEmptyOrExit(*kServKeyFile, kServerKeyFileFlagName)
   checkFlagNonEmptyOrExit(*kServAssetsDir, kServAssetDirFlagName)
   checkFlagNonEmptyOrExit(*kServPostLoginLandingPath, kServerPostLoginLandingPathFlagName)
   if *kLogEncryptedCreds {

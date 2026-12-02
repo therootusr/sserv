@@ -22,6 +22,8 @@
 #     '/src/./server.cert' -> '/tgt/server.cert'
 #     '/src/./master.key' -> '/tgt/master.key'
 #     '/src/.' -> '/tgt/'
+#
+# master.key is only needed if the server is run with --log_encrypted_creds.
 
 set -o nounset
 set -o pipefail

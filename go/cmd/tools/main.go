@@ -21,7 +21,7 @@ Operations:
     ARGS:
         --in_dir (string):           Directory containing the static files to be served
         --out_dir (string):          Directory where the output files should be placed
-        --password (string):         Password to encrypt the DEK with
+        --pass_file (string):        File containing the password to encrypt the DEK with
         --min_pass_length (int):     Minimum length required of the password (default: 32)
         --url_dirname_root (string): root of the relative URI that will be used to access the resources
 `
@@ -48,7 +48,7 @@ var (
   kOutDir = flag.String(kOutDirFlagName, "",
     "Directory where the output files should be placed")
   kPassFile = flag.String(kPassFileFlagName, "",
-    "Password to encrypt the DEK with")
+    "File containing the password to encrypt the DEK with")
   // Default matches the server's default for --min_new_pass_length.
   kMinPassLen = flag.Int(kMinPassLenFlagName, 32,
     "Minimum length required of the password")
@@ -149,7 +149,7 @@ func main() {
 
     glog.Infoln("result:", string("res"))
   default:
-    glog.Errorln("Error: Unknown operation mode:", kOpMode)
+    glog.Errorln("Error: Unknown operation mode:", *kOpMode)
     fmt.Println(getHelpText())
     os.Exit(1)
   }
