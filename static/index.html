@@ -249,13 +249,15 @@
           return false
       }
 
+      // Keep in sync with the server's defaults for --min_new_pass_length
+      // and --max_new_pass_length.
       if (newPass.length < 32) {
-          displayErrorMessage("New password must have more than 32 characters.");
+          displayErrorMessage("New password must have at least 32 characters.");
           return false
       }
 
-      if (newPass.length > 100) {
-          displayErrorMessage("New password must have less than 100 characters.");
+      if (newPass.length > 500) {
+          displayErrorMessage("New password must have at most 500 characters.");
           return false
       }
 
