@@ -6,6 +6,7 @@ import (
   "io"
   "crypto/aes"
   "crypto/cipher"
+  "crypto/hmac"
   "crypto/rand"
   "errors"
   "os"
@@ -221,6 +222,21 @@ func DecryptStream(input io.Reader, key []byte) (io.Reader, error) {
 func Sum(in []byte) string {
   s := sha256.Sum256(in)
   return B64EncodeToString(s[:])
+}
+
+// ----------------------------------------------------------------------------
+
+// AssetName returns the on-disk name of the asset served at 'urlPath'.
+// The name is keyed with the DEK so that URL paths can't be confirmed (or
+// enumerated) from the asset store alone.
+func AssetName(dek []byte, urlPath string) string {
+  // Derive a dedicated key instead of reusing the AES key for HMAC.
+  kdf := hmac.New(sha256.New, dek)
+  kdf.Write([]byte("sserv/asset-name-key/v1"))
+
+  mac := hmac.New(sha256.New, kdf.Sum(nil))
+  mac.Write([]byte(urlPath))
+  return B64EncodeToString(mac.Sum(nil))
 }
 
 // ----------------------------------------------------------------------------

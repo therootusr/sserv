@@ -52,14 +52,6 @@ func createOrCheckEmptyDir(dir string) error {
   return nil
 }
 
-// Can use argon2 hashing instead; selectable via a flag.
-// Though, it would be more expensive and thus, would increase server latency.
-// Also, argon2 requires a salt, so either salt's constant or there's multiple
-// level of hashing: f(filepath) -> hash1 -> func(hash1) -> argon2-hash
-func hashFilepath(filepath string) string {
-  return util.Sum([]byte(filepath))
-}
-
 func configure(inDir, outDir, urlDirnameRoot string, password []byte) {
   if err := createOrCheckEmptyDir(outDir); err != nil {
     panic(err)
@@ -81,7 +73,7 @@ func configure(inDir, outDir, urlDirnameRoot string, password []byte) {
 
     // [http.request.URL.Path] starts with a leading "/".
     urlPath := "/" + fpath[startIdx:]
-    targetFpath := filepath.Join(outDir, hashFilepath(urlPath))
+    targetFpath := filepath.Join(outDir, util.AssetName(dek, urlPath))
 
     if err := util.EncryptFile(fpath, targetFpath, dek); err != nil {
       glog.Errorf("Failed to encrypt file %q: %s", fpath, err.Error())

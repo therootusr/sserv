@@ -11,7 +11,6 @@ import (
   "encoding/json"
   "io"
   "path/filepath"
-  "crypto/sha256"
   "bytes"
   "time"
   "encoding/binary"
@@ -450,8 +449,7 @@ func (serv *Server) servePage(w http.ResponseWriter, r *http.Request,
 
   setNoCacheHeaders(w)
 
-  h := sha256.Sum256([]byte(r.URL.Path))
-  fpath := filepath.Join(serv.assetsDir, util.B64EncodeToString(h[:]))
+  fpath := filepath.Join(serv.assetsDir, util.AssetName(dek, r.URL.Path))
   serv.serveFile(fpath, w, func(f *os.File) (io.Reader, error) {
     // Decryption is expected to fail only if dek has itself changed.
     return util.DecryptStream(f, dek)
