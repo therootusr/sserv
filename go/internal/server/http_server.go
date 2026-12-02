@@ -350,7 +350,7 @@ func (serv *Server) updateUserCreds(w http.ResponseWriter, r *http.Request) {
 
   sec = append(salt, sec...)
   fpath := filepath.Join(serv.assetsDir, util.SecF())
-  if util.AtomicWriteFile(fpath, bytes.NewReader(sec)) != nil {
+  if err := util.AtomicWriteFile(fpath, bytes.NewReader(sec)); err != nil {
     glog.Errorf("[%d] failed to write sec: %s", now, err.Error())
     http.Error(w, "Internal Error", http.StatusInternalServerError)
     return
