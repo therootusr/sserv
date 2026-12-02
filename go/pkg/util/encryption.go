@@ -99,7 +99,7 @@ func EncryptFile(inFile, outFile string, key []byte) error {
     return err
   }
 
-  if AtomicWriteFile(outFile, encStream) != nil {
+  if err := AtomicWriteFile(outFile, encStream); err != nil {
     glog.Errorln("failed to write the encrypted file:", err.Error())
     return err
   }
