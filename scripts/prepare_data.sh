@@ -28,6 +28,8 @@ set -o pipefail
 set -o errexit
 
 VERBOSE=false
+# Keep in sync with configure_tool's --min_pass_length default.
+MIN_PASS_LEN=32
 
 function f_parse_cli_args() {
   shopt -s nocasematch
@@ -66,6 +68,11 @@ function f_parse_cli_args() {
 function f_get_password() {
   IFS= read -r -sp "Enter password: " PASSWORD
   echo
+  if [ "${#PASSWORD}" -lt "${MIN_PASS_LEN}" ]; then
+    echo "FATAL: password must have at least ${MIN_PASS_LEN} characters" 1>&2
+    exit 1
+  fi
+
   IFS= read -r -sp "retype password: " RETYPED_PASS
 
   if [ "${PASSWORD}" != "${RETYPED_PASS}" ]; then

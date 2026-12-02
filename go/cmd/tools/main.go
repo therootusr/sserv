@@ -22,6 +22,7 @@ Operations:
         --in_dir (string):           Directory containing the static files to be served
         --out_dir (string):          Directory where the output files should be placed
         --password (string):         Password to encrypt the DEK with
+        --min_pass_length (int):     Minimum length required of the password (default: 32)
         --url_dirname_root (string): root of the relative URI that will be used to access the resources
 `
 }
@@ -31,6 +32,7 @@ const (
   kInDirFlagName          = "in_dir"
   kOutDirFlagName         = "out_dir"
   kPassFileFlagName       = "pass_file"
+  kMinPassLenFlagName     = "min_pass_length"
   kUrlDirnameRootFlagName = "url_dirname_root"
 )
 
@@ -47,6 +49,9 @@ var (
     "Directory where the output files should be placed")
   kPassFile = flag.String(kPassFileFlagName, "",
     "Password to encrypt the DEK with")
+  // Default matches the server's default for --min_new_pass_length.
+  kMinPassLen = flag.Int(kMinPassLenFlagName, 32,
+    "Minimum length required of the password")
   kUrlDirnameRoot = flag.String(kUrlDirnameRootFlagName, "",
     "Root of the relative URI that will be used to access the resources")
 
@@ -93,6 +98,16 @@ func main() {
     if err != nil {
       wErr := fmt.Errorf("failed to read the pass file: %w", err)
       glog.Errorln(wErr.Error())
+      os.Exit(1)
+    }
+
+    // The password is all that protects the DEK from an offline attack.
+    if len(pass) < *kMinPassLen {
+      errMsg := fmt.Sprintf("password too short: need at least %d bytes",
+        *kMinPassLen)
+      glog.Errorln(errMsg)
+      // Also to stderr, as the logs may be going to a file.
+      fmt.Fprintln(os.Stderr, "FATAL: "+errMsg)
       os.Exit(1)
     }
 
