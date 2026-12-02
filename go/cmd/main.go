@@ -24,7 +24,8 @@ Options:
   --min_new_pass_length            (int)                     Minimum characters required in the updated password
   --max_new_pass_length            (int)                     Maximum characters required in the updated password
   --max_num_login_fails_allowed    (int)                     Number of failed login attempts after which the server locks down 
-  --master_key_file                (string, required)        (PEM-PKIX format)
+  --log_encrypted_creds            (bool)                    Log the usernames/passwords submitted for login or a password change, encrypted with the master key (default: false)
+  --master_key_file                (string)                  (PEM-PKIX format) Public key; required with --log_encrypted_creds
 `
 }
 
@@ -39,6 +40,7 @@ const (
   kMaxNewPassLenFlagName              = "max_new_pass_length"
   kNumLoginFailLimitFlagName          = "max_num_login_fails_allowed"
   kMasterKeyFileFlagName              = "master_key_file"
+  kLogEncryptedCredsFlagName          = "log_encrypted_creds"
 )
 
 var (
@@ -52,6 +54,7 @@ var (
   kMaxNewPassLen            = flag.Int(kMaxNewPassLenFlagName, 500, "")
   kNumLoginFailLimit        = flag.Int(kNumLoginFailLimitFlagName, 100, "")
   kMasterKeyFile            = flag.String(kMasterKeyFileFlagName, "", "")
+  kLogEncryptedCreds        = flag.Bool(kLogEncryptedCredsFlagName, false, "")
 )
 
 func init() {
@@ -73,33 +76,41 @@ func validateOrExit() {
   checkFlagNonEmptyOrExit(*kServKeyFile, kServerCertFileFlagName)
   checkFlagNonEmptyOrExit(*kServAssetsDir, kServAssetDirFlagName)
   checkFlagNonEmptyOrExit(*kServPostLoginLandingPath, kServerPostLoginLandingPathFlagName)
-  checkFlagNonEmptyOrExit(*kMasterKeyFile, kMasterKeyFileFlagName)
+  if *kLogEncryptedCreds {
+    checkFlagNonEmptyOrExit(*kMasterKeyFile, kMasterKeyFileFlagName)
+  }
 }
 
 func main() {
   validateOrExit()
 
-  pubKey, err := util.LoadPublicKey(*kMasterKeyFile)
-  if err != nil {
-    // Write to stderr instead?
-    fmt.Printf("failed to load the key %q: %s\n", *kMasterKeyFile, err.Error())
-    os.Exit(1)
-  }
-
-  encFn := func(msg []byte) ([]byte, error) {
-    numBytesEnc, encRes, err := util.PotentiallyLossyEncrypt(pubKey, msg)
+  // Stays nil, i.e., the submitted credentials aren't logged in any form,
+  // unless opted into.
+  var encFn func(msg []byte) ([]byte, error)
+  if *kLogEncryptedCreds {
+    pubKey, err := util.LoadPublicKey(*kMasterKeyFile)
     if err != nil {
-      return nil, err
+      // Write to stderr instead?
+      fmt.Printf("failed to load the key %q: %s\n", *kMasterKeyFile,
+        err.Error())
+      os.Exit(1)
     }
 
-    res := util.B64EncodeToString(encRes)
-    // The part that doesn't fit the key is dropped; it must never be logged
-    // in the clear.
-    if numBytesEnc < len(msg) {
-      glog.Warningf("%s\t\t(truncated to fit the master key)", res)
-    }
+    encFn = func(msg []byte) ([]byte, error) {
+      numBytesEnc, encRes, err := util.PotentiallyLossyEncrypt(pubKey, msg)
+      if err != nil {
+        return nil, err
+      }
 
-    return []byte(res), nil
+      res := util.B64EncodeToString(encRes)
+      // The part that doesn't fit the key is dropped; it must never be
+      // logged in the clear.
+      if numBytesEnc < len(msg) {
+        glog.Warningf("%s\t\t(truncated to fit the master key)", res)
+      }
+
+      return []byte(res), nil
+    }
   }
 
   serv := server.NewServer(*kServCertFile, *kServKeyFile,

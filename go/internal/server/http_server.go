@@ -37,6 +37,8 @@ type Server struct {
   minNewPassLen             int
   maxNewPassLen             int
   maxNumFailedLoginsAllowed int
+  // Optional: nil unless logging of the submitted credentials (in an
+  // encrypted form) has been opted into.
   // allowed to be lossy (say due to a limit on encrypt-able plain text len)
   encryptorFn encryptorFnT
 
@@ -215,6 +217,22 @@ func (serv *Server) validateUserOrFailReq(w http.ResponseWriter,
 
 // ----------------------------------------------------------------------------
 
+// logEncrypted logs 'vals' in an encrypted form. It's a no-op unless the
+// server was given an encryptor, i.e., the logging was opted into.
+func (serv *Server) logEncrypted(reqTs int64, vals ...string) {
+  if serv.encryptorFn == nil {
+    return
+  }
+
+  for _, val := range vals {
+    if encVal, err := serv.encryptorFn([]byte(val)); err == nil {
+      glog.Warningf("[%d] %s", reqTs, encVal)
+    }
+  }
+}
+
+// ----------------------------------------------------------------------------
+
 // login is the handler for password-based login
 func (serv *Server) login(w http.ResponseWriter, r *http.Request) {
   reqBodyBytes, err := io.ReadAll(r.Body)
@@ -239,11 +257,7 @@ func (serv *Server) login(w http.ResponseWriter, r *http.Request) {
     return
   }
 
-  for _, val := range [...]string{reqBody.Username, reqBody.Password} {
-    if encVal, err := serv.encryptorFn([]byte(val)); err == nil {
-      glog.Warningf("[%d] %s", now, encVal)
-    }
-  }
+  serv.logEncrypted(now, reqBody.Username, reqBody.Password)
 
   // Poor man's DDOS defense: only allow 1 login request at a time.
   // (login can be expensive due to hashing)
@@ -288,12 +302,8 @@ func (serv *Server) updateUserCreds(w http.ResponseWriter, r *http.Request) {
     return
   }
 
-  for _, val := range [...]string{reqBody.Username, reqBody.CurrentPass,
-    reqBody.NewPass} {
-    if encVal, err := serv.encryptorFn([]byte(val)); err == nil {
-      glog.Warningf("[%d] %s", now, encVal)
-    }
-  }
+  serv.logEncrypted(now, reqBody.Username, reqBody.CurrentPass,
+    reqBody.NewPass)
 
   if len(reqBody.NewPass) < serv.minNewPassLen || len(reqBody.NewPass) > serv.maxNewPassLen {
     glog.Errorf("[%d] unsupported pass len: %d vs %d-%d", now,
