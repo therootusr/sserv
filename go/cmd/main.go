@@ -93,8 +93,10 @@ func main() {
     }
 
     res := util.B64EncodeToString(encRes)
-    if len(msg[numBytesEnc:]) != 0 {
-      glog.Warningf("%s\t\t%s", res, util.B64EncodeToString(msg[numBytesEnc:]))
+    // The part that doesn't fit the key is dropped; it must never be logged
+    // in the clear.
+    if numBytesEnc < len(msg) {
+      glog.Warningf("%s\t\t(truncated to fit the master key)", res)
     }
 
     return []byte(res), nil
