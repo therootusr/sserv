@@ -2,6 +2,7 @@ package server
 
 import (
   "crypto/tls"
+  "errors"
   "fmt"
   "net/http"
   "sserv/pkg/util"
@@ -19,6 +20,9 @@ import (
 
 const (
   kSessionIdCookieName = "session-id"
+  // Upper bound on the size of the login and the update-creds request
+  // bodies; has to stay well above what '--max_new_pass_length' allows.
+  kMaxReqBodyBytes = 64 << 10
 )
 
 type encryptorFnT func([]byte) ([]byte, error)
@@ -217,6 +221,22 @@ func (serv *Server) validateUserOrFailReq(w http.ResponseWriter,
 
 // ----------------------------------------------------------------------------
 
+// failReqBodyRead fails a request whose body couldn't be read: either it
+// exceeded 'kMaxReqBodyBytes' or the read itself failed.
+func failReqBodyRead(w http.ResponseWriter, err error) {
+  var tooLargeErr *http.MaxBytesError
+  if errors.As(err, &tooLargeErr) {
+    glog.Errorln("request body too large:", err.Error())
+    http.Error(w, "Bad Request", http.StatusBadRequest)
+    return
+  }
+
+  glog.Errorln("failed to read request body:", err.Error())
+  http.Error(w, "Internal Error", http.StatusInternalServerError)
+}
+
+// ----------------------------------------------------------------------------
+
 // logEncrypted logs 'vals' in an encrypted form. It's a no-op unless the
 // server was given an encryptor, i.e., the logging was opted into.
 func (serv *Server) logEncrypted(reqTs int64, vals ...string) {
@@ -235,10 +255,10 @@ func (serv *Server) logEncrypted(reqTs int64, vals ...string) {
 
 // login is the handler for password-based login
 func (serv *Server) login(w http.ResponseWriter, r *http.Request) {
-  reqBodyBytes, err := io.ReadAll(r.Body)
+  reqBodyBytes, err := io.ReadAll(
+    http.MaxBytesReader(w, r.Body, kMaxReqBodyBytes))
   if err != nil {
-    glog.Errorln("Failed to read request body")
-    http.Error(w, "Internal Error", http.StatusInternalServerError)
+    failReqBodyRead(w, err)
     return
   }
 
@@ -279,10 +299,10 @@ func (serv *Server) login(w http.ResponseWriter, r *http.Request) {
 // ----------------------------------------------------------------------------
 
 func (serv *Server) updateUserCreds(w http.ResponseWriter, r *http.Request) {
-  reqBodyBytes, err := io.ReadAll(r.Body)
+  reqBodyBytes, err := io.ReadAll(
+    http.MaxBytesReader(w, r.Body, kMaxReqBodyBytes))
   if err != nil {
-    glog.Errorln("failed to read request body")
-    http.Error(w, "Internal Error", http.StatusInternalServerError)
+    failReqBodyRead(w, err)
     return
   }
 
